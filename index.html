@@ -1,0 +1,1182 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>MedSync — Healthcare Management</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+<script>
+  tailwind.config = {
+    darkMode: 'class',
+    theme: {
+      extend: {
+        colors: {
+          base: '#090C12',
+          surface: '#0F1420',
+          card: '#141926',
+          border: '#1E2535',
+          accent: '#6366f1',
+          accentHover: '#4f46e5',
+        },
+        fontFamily: {
+          display: ['Syne', 'sans-serif'],
+          body: ['DM Sans', 'sans-serif'],
+        },
+      }
+    }
+  }
+</script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; background: #090C12; color: #e2e8f0; font-family: 'DM Sans', sans-serif; }
+
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { background: #090C12; }
+  ::-webkit-scrollbar-thumb { background: #1E2535; border-radius: 10px; }
+
+  /* Grid noise texture */
+  .noise-bg::before {
+    content: '';
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    background-size: 200px 200px;
+    opacity: 0.4;
+  }
+
+  /* Glow accent line on active nav */
+  .nav-active {
+    background: rgba(99,102,241,0.1);
+    border-left: 2px solid #6366f1;
+    color: #ffffff;
+  }
+  .nav-active .nav-icon { color: #818cf8; }
+
+  /* Sidebar */
+  #sidebar {
+    width: 260px;
+    min-height: 100vh;
+    background: #0F1420;
+    border-right: 1px solid #1E2535;
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    left: 0; top: 0; bottom: 0;
+    z-index: 40;
+    transition: transform 0.3s ease;
+  }
+  #main-content {
+    margin-left: 260px;
+    min-height: 100vh;
+    background: #090C12;
+    transition: margin-left 0.3s ease;
+  }
+
+  @media (max-width: 768px) {
+    #sidebar { transform: translateX(-100%); }
+    #sidebar.open { transform: translateX(0); }
+    #main-content { margin-left: 0; }
+    #sidebar-overlay { display: block; }
+  }
+
+  /* Auth animations */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .fade-up { animation: fadeUp 0.5s ease forwards; }
+
+  /* Card hover */
+  .doctor-card { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+  .doctor-card:hover { transform: translateY(-3px); box-shadow: 0 12px 40px rgba(99,102,241,0.12); }
+
+  /* Stat glow */
+  .stat-card { position: relative; overflow: hidden; }
+  .stat-card::after {
+    content: '';
+    position: absolute; bottom: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, transparent, #6366f1, transparent);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .stat-card:hover::after { opacity: 1; }
+
+  /* Input focus */
+  .form-input:focus { outline: none; border-color: #6366f1; box-shadow: 0 0 0 2px rgba(99,102,241,0.2); }
+
+  /* Toast */
+  #toast {
+    position: fixed; bottom: 28px; right: 28px;
+    background: #141926; border: 1px solid #1E2535;
+    border-left: 3px solid #34d399;
+    color: #e2e8f0; padding: 14px 20px;
+    border-radius: 10px; font-size: 14px;
+    transform: translateY(80px); opacity: 0;
+    transition: all 0.4s cubic-bezier(.22,.68,0,1.3);
+    z-index: 9999; max-width: 320px;
+  }
+  #toast.show { transform: translateY(0); opacity: 1; }
+
+  /* Modal */
+  #modal-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7); backdrop-filter: blur(4px);
+    z-index: 100; align-items: center; justify-content: center;
+  }
+  #modal-overlay.open { display: flex; }
+  #modal-box { animation: fadeUp 0.3s ease; }
+
+  /* Pulse heartbeat */
+  @keyframes pulse-ring {
+    0% { transform: scale(1); opacity: 0.8; }
+    70% { transform: scale(1.4); opacity: 0; }
+    100% { transform: scale(1.4); opacity: 0; }
+  }
+  .pulse-dot::before {
+    content: '';
+    position: absolute; inset: -4px;
+    border-radius: 50%; border: 2px solid #34d399;
+    animation: pulse-ring 2s ease-out infinite;
+  }
+
+  /* Table row hover */
+  .table-row { transition: background 0.15s; }
+  .table-row:hover { background: rgba(255,255,255,0.03); }
+
+  /* Sidebar overlay for mobile */
+  #sidebar-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 39;
+  }
+
+  /* Section transitions */
+  .section { display: none; }
+  .section.active { display: block; animation: fadeUp 0.3s ease; }
+
+  /* Light mode toggle (bonus) */
+  html.light body { background: #f1f5f9; color: #1e293b; }
+  html.light #sidebar { background: #ffffff; border-color: #e2e8f0; }
+  html.light .card-bg { background: #ffffff; border-color: #e2e8f0; }
+  html.light #main-content { background: #f1f5f9; }
+
+  /* Progress bar on top */
+  .topbar { background: linear-gradient(90deg, #6366f1, #8b5cf6, #6366f1); background-size: 200% 100%; animation: shimmer 3s linear infinite; height: 2px; }
+  @keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+
+  /* EKG line decoration */
+  .ekg-line {
+    width: 60px; height: 24px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 24'%3E%3Cpolyline points='0,12 8,12 12,4 16,20 20,2 24,22 28,12 60,12' stroke='%236366f1' stroke-width='1.5' fill='none'/%3E%3C/svg%3E") no-repeat center;
+  }
+</style>
+</head>
+<body class="noise-bg">
+
+<!-- Top accent bar -->
+<div class="topbar fixed top-0 left-0 right-0 z-50"></div>
+
+<!-- ============================================================ -->
+<!--  AUTH VIEW                                                    -->
+<!-- ============================================================ -->
+<div id="auth-view" class="min-h-screen flex items-center justify-center px-4 pt-2">
+  <!-- Background orbs -->
+  <div class="fixed inset-0 overflow-hidden pointer-events-none">
+    <div class="absolute -top-40 -left-40 w-96 h-96 rounded-full bg-indigo-600/10 blur-3xl"></div>
+    <div class="absolute top-1/3 right-0 w-80 h-80 rounded-full bg-violet-600/8 blur-3xl"></div>
+    <div class="absolute bottom-0 left-1/3 w-72 h-72 rounded-full bg-indigo-900/15 blur-3xl"></div>
+  </div>
+
+  <div class="relative z-10 w-full max-w-md">
+    <!-- Logo -->
+    <div class="flex items-center justify-center gap-3 mb-10 fade-up">
+      <div class="relative w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center">
+        <i class="fa-solid fa-heart-pulse text-white text-lg"></i>
+        <span class="pulse-dot absolute w-2 h-2 rounded-full bg-emerald-400 -top-1 -right-1"></span>
+      </div>
+      <span class="font-display text-2xl font-700 text-white tracking-tight">MedSync</span>
+    </div>
+
+    <!-- LOGIN CARD -->
+    <div id="login-card" class="fade-up card-bg bg-card border border-border rounded-2xl p-8">
+      <div class="flex items-center gap-2 mb-1">
+        <div class="ekg-line"></div>
+        <span class="font-display text-xs text-indigo-400 uppercase tracking-widest">Secure Access</span>
+      </div>
+      <h1 class="font-display text-2xl font-800 text-white mb-6">Hospital Access</h1>
+
+      <div class="space-y-4">
+        <div class="relative">
+          <label class="block text-xs text-gray-400 mb-1.5 font-body">Username</label>
+          <div class="relative">
+            <input id="login-username" type="text" placeholder="Enter username" class="form-input w-full bg-surface border border-border rounded-xl px-4 py-3 text-sm text-gray-100 placeholder-gray-600 pr-10 transition-all duration-200" />
+            <i class="fa-solid fa-user absolute right-3 top-1/2 -translate-y-1/2 text-gray-600 text-xs"></i>
+          </div>
+        </div>
+        <div class="relative">
+          <label class="block text-xs text-gray-400 mb-1.5">Password</label>
+          <div class="relative">
+            <input id="login-password" type="password" placeholder="••••••••" class="form-input w-full bg-surface border border-border rounded-xl px-4 py-3 text-sm text-gray-100 placeholder-gray-600 pr-10 transition-all duration-200" />
+            <i class="fa-solid fa-lock absolute right-3 top-1/2 -translate-y-1/2 text-gray-600 text-xs"></i>
+          </div>
+        </div>
+        <div class="flex items-center justify-between pt-1">
+          <label class="flex items-center gap-2 text-xs text-gray-400 cursor-pointer select-none">
+            <input type="checkbox" class="accent-indigo-500 rounded"> Remember me
+          </label>
+          <a href="#" class="text-xs text-indigo-400 hover:text-indigo-300 transition-colors">Forgot password?</a>
+        </div>
+        <button onclick="doLogin()" class="w-full mt-2 py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-sm font-display font-600 tracking-wide transition-all duration-200 hover:shadow-lg hover:shadow-indigo-500/25 active:scale-[0.98]">
+          <i class="fa-solid fa-right-to-bracket mr-2"></i>Login
+        </button>
+      </div>
+
+      <p class="text-center text-xs text-gray-500 mt-6">
+        No account? <a href="#" onclick="showSignup(); return false;" class="text-indigo-400 hover:text-indigo-300 font-medium transition-colors">Register Now</a>
+      </p>
+    </div>
+
+    <!-- SIGNUP CARD -->
+    <div id="signup-card" class="hidden fade-up card-bg bg-card border border-border rounded-2xl p-8">
+      <div class="flex items-center gap-2 mb-1">
+        <div class="ekg-line"></div>
+        <span class="font-display text-xs text-indigo-400 uppercase tracking-widest">New Patient</span>
+      </div>
+      <h1 class="font-display text-2xl font-800 text-white mb-6">Patient Registration</h1>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs text-gray-400 mb-1.5">Full Name</label>
+          <input type="text" placeholder="Anika Sharma" class="form-input w-full bg-surface border border-border rounded-xl px-4 py-3 text-sm text-gray-100 placeholder-gray-600 transition-all duration-200" />
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1.5">Username</label>
+          <input type="text" placeholder="@anika_sharma" class="form-input w-full bg-surface border border-border rounded-xl px-4 py-3 text-sm text-gray-100 placeholder-gray-600 transition-all duration-200" />
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1.5">Password</label>
+          <input type="password" placeholder="••••••••" class="form-input w-full bg-surface border border-border rounded-xl px-4 py-3 text-sm text-gray-100 placeholder-gray-600 transition-all duration-200" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-gray-400 mb-1.5">Date of Birth</label>
+            <input type="date" class="form-input w-full bg-surface border border-border rounded-xl px-4 py-3 text-sm text-gray-100 transition-all duration-200" style="color-scheme:dark" />
+          </div>
+          <div>
+            <label class="block text-xs text-gray-400 mb-1.5">Gender</label>
+            <select class="form-input w-full bg-surface border border-border rounded-xl px-4 py-3 text-sm text-gray-400 transition-all duration-200">
+              <option value="">Select</option>
+              <option>Male</option>
+              <option>Female</option>
+              <option>Other</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1.5">Phone Number</label>
+          <div class="flex">
+            <select class="form-input bg-surface border border-border border-r-0 rounded-l-xl px-2 py-3 text-xs text-gray-400 w-20 shrink-0 transition-all duration-200">
+              <option>+91</option><option>+1</option><option>+44</option><option>+61</option>
+            </select>
+            <input type="tel" placeholder="98765 43210" class="form-input flex-1 bg-surface border border-border rounded-r-xl px-4 py-3 text-sm text-gray-100 placeholder-gray-600 transition-all duration-200" />
+          </div>
+        </div>
+        <button onclick="doLogin()" class="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-sm font-display font-600 tracking-wide transition-all duration-200 hover:shadow-lg hover:shadow-indigo-500/25 active:scale-[0.98] mt-2">
+          <i class="fa-solid fa-user-plus mr-2"></i>Signup
+        </button>
+      </div>
+
+      <p class="text-center text-xs text-gray-500 mt-6">
+        Have an account? <a href="#" onclick="showLogin(); return false;" class="text-indigo-400 hover:text-indigo-300 font-medium transition-colors">Login here</a>
+      </p>
+    </div>
+
+    <p class="text-center text-xs text-gray-600 mt-6">Protected by 256-bit encryption · MedSync v2.4</p>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!--  DASHBOARD LAYOUT                                             -->
+<!-- ============================================================ -->
+<div id="dashboard-view" class="hidden">
+
+  <!-- Mobile overlay -->
+  <div id="sidebar-overlay" onclick="closeSidebar()"></div>
+
+  <!-- SIDEBAR -->
+  <aside id="sidebar">
+    <!-- Logo -->
+    <div class="px-6 pt-8 pb-6 border-b border-border">
+      <div class="flex items-center gap-3">
+        <div class="relative w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-heart-pulse text-white text-base"></i>
+          <span class="pulse-dot absolute w-2 h-2 rounded-full bg-emerald-400 -top-0.5 -right-0.5"></span>
+        </div>
+        <span class="font-display text-xl font-700 text-white">MedSync</span>
+      </div>
+      <p class="text-xs text-gray-600 mt-2 font-body">Healthcare Management</p>
+    </div>
+
+    <!-- Nav -->
+    <nav class="flex-1 px-3 py-5 space-y-0.5">
+      <p class="text-xs text-gray-600 uppercase tracking-widest px-3 mb-3 font-display">Navigation</p>
+
+      <a href="#" class="nav-item nav-active flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-body transition-all duration-150 cursor-pointer" data-section="overview">
+        <i class="fa-solid fa-chart-pie nav-icon text-gray-500 w-4 text-center text-sm"></i>
+        <span>Overview</span>
+      </a>
+      <a href="#" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-gray-400 font-body hover:text-white hover:bg-white/5 transition-all duration-150 cursor-pointer" data-section="bookings">
+        <i class="fa-regular fa-calendar-check nav-icon text-gray-500 w-4 text-center text-sm"></i>
+        <span>My Bookings</span>
+      </a>
+      <a href="#" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-gray-400 font-body hover:text-white hover:bg-white/5 transition-all duration-150 cursor-pointer" data-section="requests">
+        <i class="fa-solid fa-inbox nav-icon text-gray-500 w-4 text-center text-sm"></i>
+        <span>Requests
+          <span class="ml-1 bg-indigo-600/20 text-indigo-400 text-xs px-1.5 py-0.5 rounded-full font-display">3</span>
+        </span>
+      </a>
+      <a href="#" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-gray-400 font-body hover:text-white hover:bg-white/5 transition-all duration-150 cursor-pointer" data-section="timeline">
+        <i class="fa-solid fa-timeline nav-icon text-gray-500 w-4 text-center text-sm"></i>
+        <span>Timeline</span>
+      </a>
+      <a href="#" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-gray-400 font-body hover:text-white hover:bg-white/5 transition-all duration-150 cursor-pointer" data-section="specialists">
+        <i class="fa-solid fa-user-doctor nav-icon text-gray-500 w-4 text-center text-sm"></i>
+        <span>Specialists</span>
+      </a>
+
+      <div class="border-t border-border my-4"></div>
+      <p class="text-xs text-gray-600 uppercase tracking-widest px-3 mb-3 font-display">Settings</p>
+      <a href="#" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-gray-400 font-body hover:text-white hover:bg-white/5 transition-all duration-150 cursor-pointer">
+        <i class="fa-solid fa-gear text-gray-500 w-4 text-center text-sm"></i>
+        <span>Preferences</span>
+      </a>
+      <a href="#" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-gray-400 font-body hover:text-white hover:bg-white/5 transition-all duration-150 cursor-pointer">
+        <i class="fa-solid fa-bell text-gray-500 w-4 text-center text-sm"></i>
+        <span>Notifications</span>
+        <span class="ml-auto w-2 h-2 rounded-full bg-red-500 shrink-0"></span>
+      </a>
+    </nav>
+
+    <!-- Bottom -->
+    <div class="px-4 py-5 border-t border-border">
+      <div class="flex items-center gap-3 mb-4 bg-surface rounded-xl px-3 py-2.5">
+        <div class="w-8 h-8 rounded-lg bg-indigo-600/20 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-user text-indigo-400 text-xs"></i>
+        </div>
+        <div>
+          <p class="text-xs text-white font-display font-600" id="sidebar-username">patient_user</p>
+          <p class="text-xs text-gray-500 font-body">Patient Account</p>
+        </div>
+        <i class="fa-solid fa-chevron-right text-gray-600 text-xs ml-auto"></i>
+      </div>
+      <a href="#" onclick="doLogout(); return false;" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-red-400 hover:bg-red-500/10 font-body transition-all duration-150 cursor-pointer">
+        <i class="fa-solid fa-right-from-bracket w-4 text-center text-sm"></i>
+        <span>Exit</span>
+      </a>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main id="main-content" class="min-h-screen">
+    <!-- Mobile top bar -->
+    <div class="md:hidden sticky top-2 z-30 flex items-center justify-between px-4 py-3 bg-surface border-b border-border">
+      <button onclick="openSidebar()" class="p-2 rounded-lg hover:bg-white/5 text-gray-400">
+        <i class="fa-solid fa-bars text-lg"></i>
+      </button>
+      <div class="flex items-center gap-2">
+        <i class="fa-solid fa-heart-pulse text-indigo-400"></i>
+        <span class="font-display font-700 text-white text-base">MedSync</span>
+      </div>
+      <button class="p-2 rounded-lg hover:bg-white/5 text-gray-400 relative">
+        <i class="fa-solid fa-bell text-lg"></i>
+        <span class="absolute top-1.5 right-1.5 w-1.5 h-1.5 bg-red-500 rounded-full"></span>
+      </button>
+    </div>
+
+    <div class="p-5 md:p-8 pt-6">
+
+      <!-- ====== OVERVIEW SECTION ====== -->
+      <section id="sec-overview" class="section active">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+          <div>
+            <p class="text-xs text-gray-500 uppercase tracking-widest font-display mb-1">Welcome back</p>
+            <h1 class="font-display text-3xl font-800 text-white">Dashboard <span class="text-indigo-400">Overview</span></h1>
+          </div>
+          <div class="flex items-center gap-2">
+            <div class="text-xs text-gray-500 font-body hidden sm:block">
+              <i class="fa-regular fa-clock mr-1"></i>
+              <span id="current-time"></span>
+            </div>
+            <div class="flex items-center gap-2 bg-emerald-400/10 border border-emerald-400/20 text-emerald-400 text-xs px-3 py-1.5 rounded-full font-body">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              System Online
+            </div>
+          </div>
+        </div>
+
+        <!-- Stats grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+          <div class="stat-card card-bg bg-card border border-border rounded-2xl p-6 cursor-default">
+            <div class="flex items-start justify-between mb-4">
+              <div class="w-10 h-10 rounded-xl bg-indigo-600/15 flex items-center justify-center">
+                <i class="fa-solid fa-envelope text-indigo-400"></i>
+              </div>
+              <span class="text-xs text-gray-600 bg-surface px-2 py-1 rounded-lg font-body">This week</span>
+            </div>
+            <div class="font-display text-4xl font-800 text-white mb-1">0</div>
+            <div class="text-sm text-gray-400 font-body">Inbox Messages</div>
+            <div class="text-xs text-gray-600 mt-1">No new messages</div>
+          </div>
+
+          <div class="stat-card card-bg bg-card border border-border rounded-2xl p-6 cursor-default">
+            <div class="flex items-start justify-between mb-4">
+              <div class="w-10 h-10 rounded-xl bg-emerald-400/15 flex items-center justify-center">
+                <i class="fa-solid fa-calendar-check text-emerald-400"></i>
+              </div>
+              <span class="text-xs text-emerald-400/70 bg-emerald-400/10 px-2 py-1 rounded-lg font-body">Active</span>
+            </div>
+            <div class="font-display text-4xl font-800 text-white mb-1">1<span class="text-gray-600 text-2xl">/2</span></div>
+            <div class="text-sm text-gray-400 font-body">Appointments</div>
+            <div class="w-full bg-surface rounded-full h-1 mt-3">
+              <div class="bg-emerald-400 h-1 rounded-full" style="width:50%"></div>
+            </div>
+          </div>
+
+          <div class="stat-card card-bg bg-card border border-border rounded-2xl p-6 cursor-default">
+            <div class="flex items-start justify-between mb-4">
+              <div class="w-10 h-10 rounded-xl bg-amber-400/15 flex items-center justify-center">
+                <i class="fa-solid fa-triangle-exclamation text-amber-400"></i>
+              </div>
+              <span class="text-xs text-amber-400/70 bg-amber-400/10 px-2 py-1 rounded-lg font-body">Review</span>
+            </div>
+            <div class="font-display text-4xl font-800 text-white mb-1">0<span class="text-gray-600 text-2xl">/1</span></div>
+            <div class="text-sm text-gray-400 font-body">Active Alerts</div>
+            <div class="text-xs text-gray-600 mt-1">1 pending review</div>
+          </div>
+        </div>
+
+        <!-- Recent messages -->
+        <div class="card-bg bg-card border border-border rounded-2xl p-6 mb-6">
+          <div class="flex items-center justify-between mb-5">
+            <h2 class="font-display text-base font-700 text-white">Recent Messages</h2>
+            <button class="text-xs text-indigo-400 hover:text-indigo-300 font-body transition-colors">View all</button>
+          </div>
+          <div class="space-y-3">
+            <!-- Message item -->
+            <div class="flex items-start gap-4 bg-surface rounded-xl p-4 border border-border/60 group hover:border-emerald-400/20 transition-all duration-200">
+              <div class="w-8 h-8 rounded-lg bg-emerald-400/15 flex items-center justify-center shrink-0 mt-0.5">
+                <i class="fa-solid fa-circle-check text-emerald-400 text-sm"></i>
+              </div>
+              <div class="flex-1 min-w-0">
+                <p class="text-sm text-white font-body">Your appointment has been <span class="text-emerald-400 font-medium">approved!</span></p>
+                <p class="text-xs text-gray-500 mt-0.5">Appointment with dr.mukesh on Sat, 18 Apr at 09:30 AM confirmed.</p>
+                <p class="text-xs text-gray-600 mt-2"><i class="fa-regular fa-clock mr-1"></i>2 hours ago</p>
+              </div>
+              <button class="opacity-0 group-hover:opacity-100 transition-opacity text-gray-600 hover:text-gray-400 text-xs">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+
+            <div class="flex items-start gap-4 bg-surface rounded-xl p-4 border border-border/60 group hover:border-amber-400/20 transition-all duration-200">
+              <div class="w-8 h-8 rounded-lg bg-amber-400/15 flex items-center justify-center shrink-0 mt-0.5">
+                <i class="fa-solid fa-file-medical text-amber-400 text-sm"></i>
+              </div>
+              <div class="flex-1 min-w-0">
+                <p class="text-sm text-white font-body">Lab results are <span class="text-amber-400 font-medium">ready for review</span></p>
+                <p class="text-xs text-gray-500 mt-0.5">Blood panel report uploaded by Dr. Priya Mehra.</p>
+                <p class="text-xs text-gray-600 mt-2"><i class="fa-regular fa-clock mr-1"></i>Yesterday</p>
+              </div>
+              <button class="opacity-0 group-hover:opacity-100 transition-opacity text-gray-600 hover:text-gray-400 text-xs">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+
+            <div class="flex items-start gap-4 bg-surface rounded-xl p-4 border border-border/60 group hover:border-indigo-400/20 transition-all duration-200">
+              <div class="w-8 h-8 rounded-lg bg-indigo-400/15 flex items-center justify-center shrink-0 mt-0.5">
+                <i class="fa-solid fa-pill text-indigo-400 text-sm"></i>
+              </div>
+              <div class="flex-1 min-w-0">
+                <p class="text-sm text-white font-body">Prescription <span class="text-indigo-400 font-medium">renewed</span></p>
+                <p class="text-xs text-gray-500 mt-0.5">Monthly prescription for Metformin has been renewed by dr.mukesh.</p>
+                <p class="text-xs text-gray-600 mt-2"><i class="fa-regular fa-clock mr-1"></i>3 days ago</p>
+              </div>
+              <button class="opacity-0 group-hover:opacity-100 transition-opacity text-gray-600 hover:text-gray-400 text-xs">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick stats row -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div class="card-bg bg-card border border-border rounded-xl p-4 text-center">
+            <div class="font-display text-2xl font-800 text-indigo-400">12</div>
+            <div class="text-xs text-gray-500 font-body mt-1">Total Visits</div>
+          </div>
+          <div class="card-bg bg-card border border-border rounded-xl p-4 text-center">
+            <div class="font-display text-2xl font-800 text-emerald-400">3</div>
+            <div class="text-xs text-gray-500 font-body mt-1">Doctors Assigned</div>
+          </div>
+          <div class="card-bg bg-card border border-border rounded-xl p-4 text-center">
+            <div class="font-display text-2xl font-800 text-amber-400">2</div>
+            <div class="text-xs text-gray-500 font-body mt-1">Prescriptions</div>
+          </div>
+          <div class="card-bg bg-card border border-border rounded-xl p-4 text-center">
+            <div class="font-display text-2xl font-800 text-white">98<span class="text-sm text-gray-500">%</span></div>
+            <div class="text-xs text-gray-500 font-body mt-1">Health Score</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====== BOOKINGS SECTION ====== -->
+      <section id="sec-bookings" class="section">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+          <div>
+            <p class="text-xs text-gray-500 uppercase tracking-widest font-display mb-1">Appointments</p>
+            <h1 class="font-display text-3xl font-800 text-white">My <span class="text-indigo-400">Bookings</span></h1>
+          </div>
+          <button class="flex items-center gap-2 px-4 py-2.5 bg-indigo-600/10 hover:bg-indigo-600/20 border border-indigo-600/40 hover:border-indigo-500 text-indigo-400 text-sm font-display font-600 rounded-xl transition-all duration-200 w-fit">
+            <i class="fa-solid fa-plus text-xs"></i> New Request
+          </button>
+        </div>
+
+        <div class="card-bg bg-card border border-border rounded-2xl overflow-hidden">
+          <!-- Table Header -->
+          <div class="grid grid-cols-12 gap-4 px-6 py-3 border-b border-border bg-surface/60">
+            <div class="col-span-5 text-xs text-gray-500 uppercase tracking-widest font-display">Participant</div>
+            <div class="col-span-3 text-xs text-gray-500 uppercase tracking-widest font-display">Time</div>
+            <div class="col-span-2 text-xs text-gray-500 uppercase tracking-widest font-display">Status</div>
+            <div class="col-span-2 text-xs text-gray-500 uppercase tracking-widest font-display">Action</div>
+          </div>
+
+          <!-- Row 1 -->
+          <div class="table-row grid grid-cols-12 gap-4 px-6 py-4 border-b border-border/60 items-center">
+            <div class="col-span-5">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-indigo-600/20 flex items-center justify-center shrink-0">
+                  <i class="fa-solid fa-user-doctor text-indigo-400 text-sm"></i>
+                </div>
+                <div>
+                  <p class="text-sm font-display font-600 text-white">dr.mukesh</p>
+                  <p class="text-xs text-gray-500 font-body">Cardio expert appointment</p>
+                </div>
+              </div>
+            </div>
+            <div class="col-span-3">
+              <p class="text-xs text-gray-300 font-body">Sat, 18 Apr</p>
+              <p class="text-xs text-gray-500 font-body">09:30 AM</p>
+            </div>
+            <div class="col-span-2">
+              <span class="flex items-center gap-1.5 text-xs text-emerald-400 font-display font-600 uppercase tracking-wide">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>Confirmed
+              </span>
+            </div>
+            <div class="col-span-2 flex items-center gap-2">
+              <button class="text-xs text-gray-500 hover:text-indigo-400 transition-colors"><i class="fa-solid fa-eye"></i></button>
+              <button class="text-xs text-gray-500 hover:text-red-400 transition-colors"><i class="fa-solid fa-trash-can"></i></button>
+            </div>
+          </div>
+
+          <!-- Row 2 -->
+          <div class="table-row grid grid-cols-12 gap-4 px-6 py-4 border-b border-border/60 items-center">
+            <div class="col-span-5">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-violet-600/20 flex items-center justify-center shrink-0">
+                  <i class="fa-solid fa-user-doctor text-violet-400 text-sm"></i>
+                </div>
+                <div>
+                  <p class="text-sm font-display font-600 text-white">dr.priya_mehra</p>
+                  <p class="text-xs text-gray-500 font-body">Routine blood panel checkup</p>
+                </div>
+              </div>
+            </div>
+            <div class="col-span-3">
+              <p class="text-xs text-gray-300 font-body">Mon, 21 Apr</p>
+              <p class="text-xs text-gray-500 font-body">11:00 AM</p>
+            </div>
+            <div class="col-span-2">
+              <span class="flex items-center gap-1.5 text-xs text-amber-400 font-display font-600 uppercase tracking-wide">
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>Pending
+              </span>
+            </div>
+            <div class="col-span-2 flex items-center gap-2">
+              <button class="text-xs text-gray-500 hover:text-indigo-400 transition-colors"><i class="fa-solid fa-eye"></i></button>
+              <button class="text-xs text-gray-500 hover:text-red-400 transition-colors"><i class="fa-solid fa-trash-can"></i></button>
+            </div>
+          </div>
+
+          <!-- Row 3 -->
+          <div class="table-row grid grid-cols-12 gap-4 px-6 py-4 items-center">
+            <div class="col-span-5">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-emerald-600/20 flex items-center justify-center shrink-0">
+                  <i class="fa-solid fa-user-doctor text-emerald-400 text-sm"></i>
+                </div>
+                <div>
+                  <p class="text-sm font-display font-600 text-white">dr.raghav_s</p>
+                  <p class="text-xs text-gray-500 font-body">Neuro follow-up consultation</p>
+                </div>
+              </div>
+            </div>
+            <div class="col-span-3">
+              <p class="text-xs text-gray-300 font-body">Wed, 23 Apr</p>
+              <p class="text-xs text-gray-500 font-body">03:00 PM</p>
+            </div>
+            <div class="col-span-2">
+              <span class="flex items-center gap-1.5 text-xs text-blue-400 font-display font-600 uppercase tracking-wide">
+                <span class="w-1.5 h-1.5 rounded-full bg-blue-400"></span>Scheduled
+              </span>
+            </div>
+            <div class="col-span-2 flex items-center gap-2">
+              <button class="text-xs text-gray-500 hover:text-indigo-400 transition-colors"><i class="fa-solid fa-eye"></i></button>
+              <button class="text-xs text-gray-500 hover:text-red-400 transition-colors"><i class="fa-solid fa-trash-can"></i></button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====== REQUESTS SECTION ====== -->
+      <section id="sec-requests" class="section">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+          <div>
+            <p class="text-xs text-gray-500 uppercase tracking-widest font-display mb-1">Incoming</p>
+            <h1 class="font-display text-3xl font-800 text-white">Request <span class="text-indigo-400">Queue</span></h1>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs text-gray-400 font-body">3 pending</span>
+            <span class="w-2 h-2 bg-indigo-400 rounded-full animate-pulse"></span>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <div class="card-bg bg-card border border-border rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center gap-4 group hover:border-indigo-600/30 transition-all duration-200">
+            <div class="w-10 h-10 rounded-xl bg-indigo-600/20 flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-calendar-plus text-indigo-400"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+              <p class="text-sm font-display font-600 text-white">Appointment Request — dr.mukesh</p>
+              <p class="text-xs text-gray-500 font-body mt-0.5">Patient: Anika Sharma · Cardiology · Sat 18 Apr, 09:30 AM</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button class="px-3 py-1.5 bg-emerald-400/10 hover:bg-emerald-400/20 border border-emerald-400/20 text-emerald-400 text-xs font-display rounded-lg transition-all">Accept</button>
+              <button class="px-3 py-1.5 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 text-xs font-display rounded-lg transition-all">Decline</button>
+            </div>
+          </div>
+
+          <div class="card-bg bg-card border border-border rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center gap-4 group hover:border-indigo-600/30 transition-all duration-200">
+            <div class="w-10 h-10 rounded-xl bg-amber-400/15 flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-file-waveform text-amber-400"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+              <p class="text-sm font-display font-600 text-white">Lab Report Access — dr.priya_mehra</p>
+              <p class="text-xs text-gray-500 font-body mt-0.5">Requesting access to Q1 blood panel results · Priority: Normal</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button class="px-3 py-1.5 bg-emerald-400/10 hover:bg-emerald-400/20 border border-emerald-400/20 text-emerald-400 text-xs font-display rounded-lg transition-all">Accept</button>
+              <button class="px-3 py-1.5 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 text-xs font-display rounded-lg transition-all">Decline</button>
+            </div>
+          </div>
+
+          <div class="card-bg bg-card border border-border rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center gap-4 group hover:border-indigo-600/30 transition-all duration-200">
+            <div class="w-10 h-10 rounded-xl bg-blue-400/15 flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-prescription-bottle-medical text-blue-400"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+              <p class="text-sm font-display font-600 text-white">Prescription Renewal — dr.raghav_s</p>
+              <p class="text-xs text-gray-500 font-body mt-0.5">Metformin 500mg monthly renewal request · Urgent</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button class="px-3 py-1.5 bg-emerald-400/10 hover:bg-emerald-400/20 border border-emerald-400/20 text-emerald-400 text-xs font-display rounded-lg transition-all">Accept</button>
+              <button class="px-3 py-1.5 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 text-xs font-display rounded-lg transition-all">Decline</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====== TIMELINE SECTION ====== -->
+      <section id="sec-timeline" class="section">
+        <div class="mb-8">
+          <p class="text-xs text-gray-500 uppercase tracking-widest font-display mb-1">History</p>
+          <h1 class="font-display text-3xl font-800 text-white">Medical <span class="text-indigo-400">Timeline</span></h1>
+        </div>
+
+        <div class="relative">
+          <!-- Line -->
+          <div class="absolute left-5 top-0 bottom-0 w-px bg-border" style="margin-left:19px"></div>
+
+          <div class="space-y-6 pl-16 relative">
+            <div class="relative">
+              <div class="absolute -left-11 w-8 h-8 rounded-full bg-emerald-400/20 border-2 border-emerald-400 flex items-center justify-center">
+                <i class="fa-solid fa-check text-emerald-400 text-xs"></i>
+              </div>
+              <div class="card-bg bg-card border border-border rounded-xl p-5">
+                <div class="flex items-start justify-between gap-2 flex-wrap">
+                  <div>
+                    <p class="text-sm font-display font-700 text-white">Cardiology Consultation — dr.mukesh</p>
+                    <p class="text-xs text-gray-500 font-body mt-1">ECG performed, blood pressure monitored. Results within normal range.</p>
+                  </div>
+                  <span class="text-xs text-gray-600 font-body whitespace-nowrap">14 Apr 2025</span>
+                </div>
+                <div class="flex items-center gap-2 mt-3">
+                  <span class="text-xs bg-emerald-400/10 text-emerald-400 px-2 py-0.5 rounded-full font-display">Completed</span>
+                  <span class="text-xs text-gray-600 font-body">09:30 AM</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="relative">
+              <div class="absolute -left-11 w-8 h-8 rounded-full bg-amber-400/20 border-2 border-amber-400 flex items-center justify-center">
+                <i class="fa-solid fa-flask text-amber-400 text-xs"></i>
+              </div>
+              <div class="card-bg bg-card border border-border rounded-xl p-5">
+                <div class="flex items-start justify-between gap-2 flex-wrap">
+                  <div>
+                    <p class="text-sm font-display font-700 text-white">Lab Panel — Blood Work</p>
+                    <p class="text-xs text-gray-500 font-body mt-1">Complete blood count, lipid panel, HbA1c. Report uploaded to portal.</p>
+                  </div>
+                  <span class="text-xs text-gray-600 font-body whitespace-nowrap">10 Apr 2025</span>
+                </div>
+                <div class="flex items-center gap-2 mt-3">
+                  <span class="text-xs bg-amber-400/10 text-amber-400 px-2 py-0.5 rounded-full font-display">Review Pending</span>
+                  <span class="text-xs text-gray-600 font-body">11:00 AM</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="relative">
+              <div class="absolute -left-11 w-8 h-8 rounded-full bg-indigo-600/20 border-2 border-indigo-500 flex items-center justify-center">
+                <i class="fa-solid fa-pill text-indigo-400 text-xs"></i>
+              </div>
+              <div class="card-bg bg-card border border-border rounded-xl p-5">
+                <div class="flex items-start justify-between gap-2 flex-wrap">
+                  <div>
+                    <p class="text-sm font-display font-700 text-white">Prescription Issued — Metformin 500mg</p>
+                    <p class="text-xs text-gray-500 font-body mt-1">Monthly prescription by dr.mukesh. Take twice daily after meals.</p>
+                  </div>
+                  <span class="text-xs text-gray-600 font-body whitespace-nowrap">05 Apr 2025</span>
+                </div>
+                <div class="flex items-center gap-2 mt-3">
+                  <span class="text-xs bg-indigo-600/15 text-indigo-400 px-2 py-0.5 rounded-full font-display">Active Rx</span>
+                  <span class="text-xs text-gray-600 font-body">02:15 PM</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="relative">
+              <div class="absolute -left-11 w-8 h-8 rounded-full bg-gray-700 border-2 border-gray-600 flex items-center justify-center">
+                <i class="fa-solid fa-hospital text-gray-400 text-xs"></i>
+              </div>
+              <div class="card-bg bg-card border border-border rounded-xl p-5 opacity-60">
+                <div class="flex items-start justify-between gap-2 flex-wrap">
+                  <div>
+                    <p class="text-sm font-display font-700 text-white">Admission — General Ward</p>
+                    <p class="text-xs text-gray-500 font-body mt-1">48-hour observation for hypertension monitoring. Discharged stable.</p>
+                  </div>
+                  <span class="text-xs text-gray-600 font-body whitespace-nowrap">Jan 2025</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====== SPECIALISTS SECTION ====== -->
+      <section id="sec-specialists" class="section">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+          <div>
+            <p class="text-xs text-gray-500 uppercase tracking-widest font-display mb-1">Medical Staff</p>
+            <h1 class="font-display text-3xl font-800 text-white">Specialist <span class="text-indigo-400">Management</span></h1>
+          </div>
+          <button onclick="openModal()" class="flex items-center gap-2 px-4 py-2.5 bg-indigo-600/10 hover:bg-indigo-600/20 border border-indigo-600/40 hover:border-indigo-500 text-indigo-400 text-sm font-display font-600 rounded-xl transition-all duration-200 w-fit">
+            <i class="fa-solid fa-user-plus text-xs"></i> Enroll Specialist
+          </button>
+        </div>
+
+        <!-- Search bar -->
+        <div class="relative mb-6">
+          <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 text-sm"></i>
+          <input type="text" placeholder="Search by name or specialization..." class="form-input w-full bg-card border border-border rounded-xl pl-10 pr-4 py-3 text-sm text-gray-200 placeholder-gray-600 transition-all duration-200 max-w-md" />
+        </div>
+
+        <!-- Doctor cards grid -->
+        <div id="doctor-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+
+          <!-- Card 1 -->
+          <div class="doctor-card card-bg bg-card border border-border rounded-2xl p-5 relative" id="doc-1">
+            <div class="absolute top-4 right-4 flex items-center gap-2">
+              <button class="w-7 h-7 rounded-lg bg-surface hover:bg-indigo-600/10 flex items-center justify-center text-gray-500 hover:text-indigo-400 transition-all" title="Edit">
+                <i class="fa-solid fa-pen text-xs"></i>
+              </button>
+              <button onclick="deleteDoctor('doc-1')" class="w-7 h-7 rounded-lg bg-surface hover:bg-red-500/10 flex items-center justify-center text-gray-500 hover:text-red-400 transition-all" title="Delete">
+                <i class="fa-solid fa-trash text-xs"></i>
+              </button>
+            </div>
+            <div class="flex items-center gap-4 mb-4">
+              <div class="w-12 h-12 rounded-2xl bg-indigo-600/20 flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-user-doctor text-indigo-400 text-lg"></i>
+              </div>
+              <div>
+                <h3 class="font-display font-700 text-white">dr.mukesh</h3>
+                <p class="text-xs text-indigo-400 font-display font-600 uppercase tracking-wider">Cardiologist</p>
+              </div>
+            </div>
+            <div class="space-y-2">
+              <div class="flex items-center gap-2 text-xs text-gray-500 font-body">
+                <i class="fa-solid fa-phone w-4 text-center"></i>
+                <span>+91 1234567890</span>
+              </div>
+              <div class="flex items-center gap-2 text-xs text-gray-500 font-body">
+                <i class="fa-solid fa-hospital w-4 text-center"></i>
+                <span>AIIMS New Delhi</span>
+              </div>
+              <div class="flex items-center gap-2 text-xs text-gray-500 font-body">
+                <i class="fa-regular fa-clock w-4 text-center"></i>
+                <span>Mon–Sat, 09:00–18:00</span>
+              </div>
+            </div>
+            <div class="mt-4 pt-4 border-t border-border flex items-center justify-between">
+              <span class="flex items-center gap-1.5 text-xs text-emerald-400"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>Available</span>
+              <button class="text-xs text-indigo-400 hover:text-indigo-300 font-display font-600 transition-colors">Book Now →</button>
+            </div>
+          </div>
+
+          <!-- Card 2 -->
+          <div class="doctor-card card-bg bg-card border border-border rounded-2xl p-5 relative" id="doc-2">
+            <div class="absolute top-4 right-4 flex items-center gap-2">
+              <button class="w-7 h-7 rounded-lg bg-surface hover:bg-indigo-600/10 flex items-center justify-center text-gray-500 hover:text-indigo-400 transition-all">
+                <i class="fa-solid fa-pen text-xs"></i>
+              </button>
+              <button onclick="deleteDoctor('doc-2')" class="w-7 h-7 rounded-lg bg-surface hover:bg-red-500/10 flex items-center justify-center text-gray-500 hover:text-red-400 transition-all">
+                <i class="fa-solid fa-trash text-xs"></i>
+              </button>
+            </div>
+            <div class="flex items-center gap-4 mb-4">
+              <div class="w-12 h-12 rounded-2xl bg-violet-600/20 flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-user-doctor text-violet-400 text-lg"></i>
+              </div>
+              <div>
+                <h3 class="font-display font-700 text-white">dr.priya_mehra</h3>
+                <p class="text-xs text-violet-400 font-display font-600 uppercase tracking-wider">Pathologist</p>
+              </div>
+            </div>
+            <div class="space-y-2">
+              <div class="flex items-center gap-2 text-xs text-gray-500 font-body">
+                <i class="fa-solid fa-phone w-4 text-center"></i>
+                <span>+91 9876543210</span>
+              </div>
+              <div class="flex items-center gap-2 text-xs text-gray-500 font-body">
+                <i class="fa-solid fa-hospital w-4 text-center"></i>
+                <span>Fortis Hospital Mumbai</span>
+              </div>
+              <div class="flex items-center gap-2 text-xs text-gray-500 font-body">
+                <i class="fa-regular fa-clock w-4 text-center"></i>
+                <span>Tue–Sun, 10:00–17:00</span>
+              </div>
+            </div>
+            <div class="mt-4 pt-4 border-t border-border flex items-center justify-between">
+              <span class="flex items-center gap-1.5 text-xs text-amber-400"><span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>In Session</span>
+              <button class="text-xs text-indigo-400 hover:text-indigo-300 font-display font-600 transition-colors">Book Now →</button>
+            </div>
+          </div>
+
+          <!-- Card 3 -->
+          <div class="doctor-card card-bg bg-card border border-border rounded-2xl p-5 relative" id="doc-3">
+            <div class="absolute top-4 right-4 flex items-center gap-2">
+              <button class="w-7 h-7 rounded-lg bg-surface hover:bg-indigo-600/10 flex items-center justify-center text-gray-500 hover:text-indigo-400 transition-all">
+                <i class="fa-solid fa-pen text-xs"></i>
+              </button>
+              <button onclick="deleteDoctor('doc-3')" class="w-7 h-7 rounded-lg bg-surface hover:bg-red-500/10 flex items-center justify-center text-gray-500 hover:text-red-400 transition-all">
+                <i class="fa-solid fa-trash text-xs"></i>
+              </button>
+            </div>
+            <div class="flex items-center gap-4 mb-4">
+              <div class="w-12 h-12 rounded-2xl bg-emerald-600/20 flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-user-doctor text-emerald-400 text-lg"></i>
+              </div>
+              <div>
+                <h3 class="font-display font-700 text-white">dr.raghav_s</h3>
+                <p class="text-xs text-emerald-400 font-display font-600 uppercase tracking-wider">Neurologist</p>
+              </div>
+            </div>
+            <div class="space-y-2">
+              <div class="flex items-center gap-2 text-xs text-gray-500 font-body">
+                <i class="fa-solid fa-phone w-4 text-center"></i>
+                <span>+91 8765432109</span>
+              </div>
+              <div class="flex items-center gap-2 text-xs text-gray-500 font-body">
+                <i class="fa-solid fa-hospital w-4 text-center"></i>
+                <span>Apollo Hospital Hyderabad</span>
+              </div>
+              <div class="flex items-center gap-2 text-xs text-gray-500 font-body">
+                <i class="fa-regular fa-clock w-4 text-center"></i>
+                <span>Mon–Fri, 08:00–16:00</span>
+              </div>
+            </div>
+            <div class="mt-4 pt-4 border-t border-border flex items-center justify-between">
+              <span class="flex items-center gap-1.5 text-xs text-emerald-400"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>Available</span>
+              <button class="text-xs text-indigo-400 hover:text-indigo-300 font-display font-600 transition-colors">Book Now →</button>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+    </div><!-- /inner padding -->
+  </main>
+</div><!-- /dashboard-view -->
+
+<!-- ============================================================ -->
+<!--  MODAL                                                        -->
+<!-- ============================================================ -->
+<div id="modal-overlay" role="dialog" aria-modal="true">
+  <div id="modal-box" class="w-full max-w-md mx-4 bg-card border border-border rounded-2xl overflow-hidden">
+    <!-- Header -->
+    <div class="flex items-center justify-between px-6 py-5 border-b border-border">
+      <div>
+        <div class="flex items-center gap-2 mb-0.5">
+          <div class="ekg-line"></div>
+          <span class="text-xs text-indigo-400 font-display uppercase tracking-widest">Administration</span>
+        </div>
+        <h2 class="font-display text-lg font-700 text-white">New Specialist</h2>
+      </div>
+      <button onclick="closeModal()" class="w-8 h-8 rounded-lg bg-surface hover:bg-white/5 flex items-center justify-center text-gray-400 hover:text-white transition-all">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+    <!-- Body -->
+    <div class="px-6 py-5 space-y-4">
+      <div>
+        <label class="block text-xs text-gray-400 mb-1.5">Doctor Name</label>
+        <input id="modal-name" type="text" placeholder="dr.full_name" class="form-input w-full bg-surface border border-border rounded-xl px-4 py-3 text-sm text-gray-100 placeholder-gray-600 transition-all duration-200" />
+      </div>
+      <div>
+        <label class="block text-xs text-gray-400 mb-1.5">Specialization</label>
+        <select id="modal-spec" class="form-input w-full bg-surface border border-border rounded-xl px-4 py-3 text-sm text-gray-300 transition-all duration-200">
+          <option value="">Select specialization</option>
+          <option>Cardiologist</option>
+          <option>Neurologist</option>
+          <option>Pathologist</option>
+          <option>Orthopedic Surgeon</option>
+          <option>Dermatologist</option>
+          <option>Pediatrician</option>
+          <option>General Physician</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs text-gray-400 mb-1.5">Phone Number</label>
+        <div class="flex">
+          <select class="form-input bg-surface border border-border border-r-0 rounded-l-xl px-2 py-3 text-xs text-gray-400 w-20 shrink-0 transition-all duration-200">
+            <option>+91</option><option>+1</option><option>+44</option>
+          </select>
+          <input id="modal-phone" type="tel" placeholder="98765 43210" class="form-input flex-1 bg-surface border border-border rounded-r-xl px-4 py-3 text-sm text-gray-100 placeholder-gray-600 transition-all duration-200" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs text-gray-400 mb-1.5">Hospital Affiliation</label>
+        <input type="text" placeholder="Hospital / Clinic name" class="form-input w-full bg-surface border border-border rounded-xl px-4 py-3 text-sm text-gray-100 placeholder-gray-600 transition-all duration-200" />
+      </div>
+    </div>
+    <!-- Footer -->
+    <div class="px-6 pb-6">
+      <button onclick="enrollSpecialist()" class="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-sm font-display font-600 tracking-wide transition-all duration-200 hover:shadow-lg hover:shadow-indigo-500/25 active:scale-[0.98]">
+        <i class="fa-solid fa-circle-check mr-2"></i>Confirm Enrollment
+      </button>
+      <button onclick="closeModal()" class="w-full py-2.5 mt-2 text-sm text-gray-500 hover:text-gray-300 font-body transition-colors">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast">
+  <div class="flex items-center gap-3">
+    <i class="fa-solid fa-circle-check text-emerald-400"></i>
+    <p id="toast-msg" class="text-sm font-body"></p>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!--  JAVASCRIPT                                                   -->
+<!-- ============================================================ -->
+<script>
+  // ---- Auth ----
+  function showSignup() {
+    document.getElementById('login-card').classList.add('hidden');
+    document.getElementById('signup-card').classList.remove('hidden');
+  }
+  function showLogin() {
+    document.getElementById('signup-card').classList.add('hidden');
+    document.getElementById('login-card').classList.remove('hidden');
+  }
+
+  function doLogin() {
+    const u = document.getElementById('login-username');
+    const username = u ? (u.value.trim() || 'patient_user') : 'patient_user';
+    document.getElementById('sidebar-username').textContent = username || 'patient_user';
+    document.getElementById('auth-view').classList.add('hidden');
+    document.getElementById('dashboard-view').classList.remove('hidden');
+    showToast('Welcome back, ' + (username || 'patient_user') + '!');
+  }
+
+  function doLogout() {
+    document.getElementById('dashboard-view').classList.add('hidden');
+    document.getElementById('auth-view').classList.remove('hidden');
+    document.getElementById('login-card').classList.remove('hidden');
+    document.getElementById('signup-card').classList.add('hidden');
+    closeSidebar();
+  }
+
+  // ---- Sidebar nav ----
+  const navItems = document.querySelectorAll('.nav-item');
+  navItems.forEach(item => {
+    item.addEventListener('click', (e) => {
+      e.preventDefault();
+      const section = item.dataset.section;
+      // Update active nav
+      navItems.forEach(n => {
+        n.classList.remove('nav-active');
+        n.classList.add('text-gray-400');
+        n.classList.remove('text-white');
+      });
+      item.classList.add('nav-active');
+      item.classList.remove('text-gray-400');
+      item.classList.add('text-white');
+      // Show section
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+      const target = document.getElementById('sec-' + section);
+      if (target) target.classList.add('active');
+      // Close mobile sidebar
+      if (window.innerWidth < 768) closeSidebar();
+    });
+  });
+
+  // ---- Mobile sidebar ----
+  function openSidebar() {
+    document.getElementById('sidebar').classList.add('open');
+    document.getElementById('sidebar-overlay').style.display = 'block';
+  }
+  function closeSidebar() {
+    document.getElementById('sidebar').classList.remove('open');
+    document.getElementById('sidebar-overlay').style.display = 'none';
+  }
+
+  // ---- Modal ----
+  function openModal() {
+    const overlay = document.getElementById('modal-overlay');
+    overlay.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+  function closeModal() {
+    document.getElementById('modal-overlay').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+  // Close on overlay click
+  document.getElementById('modal-overlay').addEventListener('click', function(e) {
+    if (e.target === this) closeModal();
+  });
+
+  // ---- Enroll specialist ----
+  let docCount = 3;
+  const specColors = {
+    'Cardiologist': 'indigo', 'Neurologist': 'emerald', 'Pathologist': 'violet',
+    'Orthopedic Surgeon': 'sky', 'Dermatologist': 'pink', 'Pediatrician': 'amber', 'General Physician': 'gray'
+  };
+
+  function enrollSpecialist() {
+    const name = document.getElementById('modal-name').value.trim();
+    const spec = document.getElementById('modal-spec').value;
+    const phone = document.getElementById('modal-phone').value.trim();
+    if (!name || !spec) { showToast('Please fill in required fields', 'error'); return; }
+    docCount++;
+    const id = 'doc-' + docCount;
+    const color = specColors[spec] || 'indigo';
+    const card = document.createElement('div');
+    card.className = 'doctor-card card-bg bg-card border border-border rounded-2xl p-5 relative';
+    card.id = id;
+    card.style.animation = 'fadeUp 0.4s ease';
+    card.innerHTML = `
+      <div class="absolute top-4 right-4 flex items-center gap-2">
+        <button class="w-7 h-7 rounded-lg bg-surface hover:bg-indigo-600/10 flex items-center justify-center text-gray-500 hover:text-indigo-400 transition-all"><i class="fa-solid fa-pen text-xs"></i></button>
+        <button onclick="deleteDoctor('${id}')" class="w-7 h-7 rounded-lg bg-surface hover:bg-red-500/10 flex items-center justify-center text-gray-500 hover:text-red-400 transition-all"><i class="fa-solid fa-trash text-xs"></i></button>
+      </div>
+      <div class="flex items-center gap-4 mb-4">
+        <div class="w-12 h-12 rounded-2xl bg-${color}-600/20 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-user-doctor text-${color}-400 text-lg"></i>
+        </div>
+        <div>
+          <h3 class="font-display font-700 text-white">${name}</h3>
+          <p class="text-xs text-${color}-400 font-display font-600 uppercase tracking-wider">${spec}</p>
+        </div>
+      </div>
+      <div class="space-y-2">
+        <div class="flex items-center gap-2 text-xs text-gray-500 font-body">
+          <i class="fa-solid fa-phone w-4 text-center"></i>
+          <span>${phone ? '+91 ' + phone : 'Not provided'}</span>
+        </div>
+      </div>
+      <div class="mt-4 pt-4 border-t border-border flex items-center justify-between">
+        <span class="flex items-center gap-1.5 text-xs text-emerald-400"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>Available</span>
+        <button class="text-xs text-indigo-400 hover:text-indigo-300 font-display font-600 transition-colors">Book Now →</button>
+      </div>`;
+    document.getElementById('doctor-grid').appendChild(card);
+    closeModal();
+    // Clear inputs
+    document.getElementById('modal-name').value = '';
+    document.getElementById('modal-spec').value = '';
+    document.getElementById('modal-phone').value = '';
+    showToast('Specialist enrolled successfully!');
+  }
+
+  // ---- Delete doctor ----
+  function deleteDoctor(id) {
+    const card = document.getElementById(id);
+    if (card) {
+      card.style.transition = 'all 0.3s ease';
+      card.style.opacity = '0';
+      card.style.transform = 'scale(0.9)';
+      setTimeout(() => card.remove(), 300);
+      showToast('Specialist removed.', 'warn');
+    }
+  }
+
+  // ---- Toast ----
+  function showToast(msg, type = 'success') {
+    const toast = document.getElementById('toast');
+    const icon = toast.querySelector('i');
+    document.getElementById('toast-msg').textContent = msg;
+    if (type === 'error') {
+      toast.style.borderLeftColor = '#ef4444';
+      icon.className = 'fa-solid fa-circle-xmark text-red-400';
+    } else if (type === 'warn') {
+      toast.style.borderLeftColor = '#f59e0b';
+      icon.className = 'fa-solid fa-triangle-exclamation text-amber-400';
+    } else {
+      toast.style.borderLeftColor = '#34d399';
+      icon.className = 'fa-solid fa-circle-check text-emerald-400';
+    }
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 3200);
+  }
+
+  // ---- Live clock ----
+  function updateClock() {
+    const el = document.getElementById('current-time');
+    if (el) {
+      const now = new Date();
+      el.textContent = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  // Keyboard: Escape closes modal/sidebar
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeModal();
+      closeSidebar();
+    }
+  });
+</script>
+</body>
+</html>
